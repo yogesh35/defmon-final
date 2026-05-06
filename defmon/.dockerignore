@@ -1,0 +1,18 @@
+# DefMon — Docker Ignore
+.git
+.gitignore
+.env.example
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+htmlcov
+.coverage
+coverage.xml
+.vscode
+.idea
+*.md
+*.log
+Makefile
+.github

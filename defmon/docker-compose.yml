@@ -1,0 +1,121 @@
+# DefMon — Docker Compose (Phase 1 Foundation)
+# Brings up: FastAPI backend + PostgreSQL
+# Usage: docker compose up
+
+services:
+  # ---------- PostgreSQL Database ----------
+  postgres:
+    image: postgres:15-alpine
+    container_name: defmon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-defmon}
+      POSTGRES_PASSWORD: ${DB_PASS:-defmon_dev_2024}
+      POSTGRES_DB: ${DB_NAME:-defmon}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-defmon} -d ${DB_NAME:-defmon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - defmon-network
+
+  # ---------- FastAPI Backend ----------
+  defmon-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: defmon-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # Mount source for hot-reload in development
+      - ./defmon:/app/defmon
+      - ./config.yaml:/app/config.yaml
+      - ./alembic:/app/alembic
+      - ./alembic.ini:/app/alembic.ini
+      - ./data:/app/data
+    command: >
+      sh -c "
+        echo '🔄 Running database migrations...' &&
+        alembic upgrade head &&
+        echo '🚀 Starting DefMon API...' &&
+        uvicorn defmon.main:app --host 0.0.0.0 --port 8000 --reload
+      "
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; r = httpx.get('http://localhost:8000/health'); exit(0 if r.status_code == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - defmon-network
+
+  # ---------- React + Vite Frontend ----------
+  defmon-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: defmon-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - defmon-api
+    networks:
+      - defmon-network
+
+  # ---------- Prometheus Monitoring ----------
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: defmon-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - defmon-network
+
+  # ---------- Grafana Observability Dashboards ----------
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: defmon-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - defmon-network
+
+volumes:
+  postgres_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  defmon-network:
+    driver: bridge
