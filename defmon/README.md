@@ -1,110 +1,148 @@
-# 🛡️ DefMon — Enterprise Website Security Monitoring & Automated Incident Response
+# DefMon
 
-> **SIEM + SOAR** | **FastAPI** | **Python** | **React + Vite** | **100% Free & Open-Source Stack**
+DefMon (Defensive Monitor) is a SIEM + SOAR platform for website and API security monitoring. It ingests Apache/Nginx logs, detects suspicious behavior in near real time, triggers automated response playbooks, and provides a live SOC dashboard.
 
-![Coverage](https://img.shields.io/badge/Coverage-100%25-brightgreen.svg)
+## Tech Stack
 
-DefMon (Defensive Monitor) continuously ingests, parses, and analyzes Apache/Nginx web server logs to detect attacks in real time, automatically responds to threats via predefined playbooks, and exposes a live SOC dashboard.
+- Backend: FastAPI, SQLAlchemy, Alembic
+- Detection: Rule + threshold based engine
+- SOAR: Automated actions and playbooks
+- Frontend: React + Vite
+- Observability: Prometheus + Grafana
+- Runtime: Docker + Docker Compose
 
----
+## Core Features
 
-## 🏗️ Architecture
+- Real-time log ingestion and parsing
+- Attack pattern detection and severity scoring
+- Incident generation and alert tracking
+- Automated SOAR actions (for example IP blocking workflows)
+- Threat intelligence enrichment via local CSV/API integrations
+- JWT authentication with role-based access control
+- Live dashboard widgets and WebSocket updates
+
+## Architecture (High Level)
 
 ```
-┌─────────────────┐    ┌──────────────┐    ┌─────────────────┐
-│   Log Sources   │───▶│  Log Parser  │───▶│Detection Engine │
-│ Apache / Nginx  │    │  (parser.py) │    │ Rule + Threshold│
-└─────────────────┘    └──────────────┘    │ + Behavioral    │
-                                           └────────┬────────┘
-                                                    │
-                              ┌──────────────────────┤
-                              ▼                      ▼
-                     ┌─────────────────┐   ┌─────────────────┐
-                     │  Threat Intel   │   │  SOAR Playbooks │
-                     │ (AbuseIPDB/CSV) │   │ Auto-Response   │
-                     └─────────────────┘   └────────┬────────┘
-                                                    │
-                              ┌──────────────────────┤
-                              ▼                      ▼
-                     ┌─────────────────┐   ┌─────────────────┐
-                     │   REST API +    │   │  SOC Dashboard  │
-                     │   WebSocket     │   │  React + Vite   │
-                     └─────────────────┘   └─────────────────┘
+Log Sources (Apache/Nginx)
+    -> Parser / Collector
+    -> Detection Engine
+    -> Alerts + Incidents
+    -> SOAR Playbooks / Actions
+    -> REST API + WebSocket
+    -> React SOC Dashboard
 ```
 
-## 🚀 Quick Start
+## Repository
+
+```bash
+git clone https://github.com/yogesh35/defmon-final.git
+cd defmon-final
+```
+
+## Quick Start (Docker)
 
 ### Prerequisites
-- Docker & Docker Compose (free Community Edition)
-- Python 3.11+ (for local development)
 
-### One-Command Setup
+- Docker Desktop (with Docker Compose)
+
+### Run Full Stack
+
 ```bash
-# Clone and start
-git clone <repository-url>
-cd defmon
 docker compose up --build
 ```
 
-The API will be available at `http://localhost:8000` with auto-docs at `/docs`.
+Services are exposed as follows (based on default compose setup):
 
-### Development Targets
+- API: http://localhost:8000
+- API Docs: http://localhost:8000/docs
+- Frontend: http://localhost:5173
+
+Stop services:
+
 ```bash
-make dev        # Start full stack with hot-reload
-make test       # Run pytest with coverage
-make lint       # Run ruff + black checks
-make migrate    # Run Alembic migrations
-make seed       # Generate 500 synthetic attack events
-make clean      # Stop and remove all containers + volumes
+docker compose down
 ```
 
-## 📁 Project Structure
+## Local Development
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 18+
+
+### Backend
+
+```bash
+cd defmon
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn defmon.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Useful Make Targets
+
+```bash
+make dev        # Start full stack for development
+make test       # Run pytest (with coverage if configured)
+make lint       # Run lint checks
+make migrate    # Apply Alembic migrations
+make seed       # Seed synthetic events
+make clean      # Stop services and clean containers/volumes
+```
+
+## Project Structure
 
 ```
 defmon/
-├── alembic/                 # Database migrations
-│   ├── env.py
-│   ├── script.py.mako
-│   └── versions/
-│       └── 001_initial_schema.py
-├── defmon/                  # Main application package
-│   ├── __init__.py
-│   ├── config.py            # YAML + env config loader
-│   ├── database.py          # Async SQLAlchemy engine
-│   ├── main.py              # FastAPI entry point
-│   ├── models.py            # ORM models (6 tables)
-│   ├── seed.py              # Synthetic data generator
-│   ├── api/                 # REST API routes
-│   ├── detection/           # Detection engine
-│   ├── soar/                # SOAR playbooks + actions
-│   └── utils/               # Threat intel, helpers
-├── tests/                   # pytest test suite
-├── data/                    # Threat intel CSV, seed logs
-├── config.yaml              # Master configuration
-├── docker-compose.yml       # Full-stack container setup
-├── Dockerfile               # API container image
-├── Makefile                 # Dev convenience targets
-├── requirements.txt         # Python dependencies
-└── .env.example             # Environment variable template
+├── defmon/                 # Backend application package
+│   ├── api/                # API routes (alerts, auth, incidents, metrics)
+│   ├── detection/          # Detection engine
+│   ├── soar/               # SOAR actions and playbooks
+│   ├── utils/              # Shared utilities and threat intel helpers
+│   ├── main.py             # FastAPI app entry point
+│   ├── models.py           # SQLAlchemy models
+│   └── database.py         # DB configuration/session
+├── frontend/               # React dashboard
+├── alembic/                # DB migrations
+├── tests/                  # Backend tests
+├── docker/                 # Prometheus/Grafana configuration
+├── data/                   # Threat intel data
+├── docker-compose.yml
+├── config.yaml
+└── README.md
 ```
 
-## 🗄️ Database Models
+## API and Authentication
 
-| Model      | Table         | Purpose                              |
-|-----------|---------------|--------------------------------------|
-| LogEntry  | log_entries   | Parsed & normalized log events       |
-| Alert     | alerts        | Security alerts from detection       |
-| Incident  | incidents     | SOAR-generated incident cases        |
-| BlockedIP | blocked_ips   | IPs blocked by automated response    |
-| AuditLog  | audit_log     | Immutable SOAR action audit trail    |
-| User      | users         | RBAC users (admin/analyst/viewer)    |
+- Auth is handled via JWT tokens.
+- Protected endpoints require an Authorization header using Bearer token format.
+- Main API docs are available in Swagger UI at /docs.
 
-## 🔒 Security
+## Testing
 
-- JWT authentication with role-based access control
-- All secrets via environment variables (`.env`)
-- Zero credentials in source code or config files
+Run backend tests:
 
-## 📄 License
+```bash
+pytest -q
+```
 
-Open Source — Free for all use.
+## Security Notes
+
+- Store secrets in environment variables or .env files.
+- Do not commit real credentials or production keys.
+- Review SOAR actions before enabling aggressive auto-response in production.
+
+## License
+
+This project is open source. Add a LICENSE file if you want to specify an exact license (for example MIT or Apache-2.0).
